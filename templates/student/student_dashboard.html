@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-tachometer-alt me-2"></i>Student Dashboard</h2>
+            <div class="badge bg-info fs-6">
+                <i class="fas fa-user me-1"></i>{{ user.username }}
+            </div>
+        </div>
+
+        <!-- Active Assignments -->
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-play-circle me-2"></i>Active Assignments
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if assignments %}
+                    <div class="row">
+                        {% for assignment in assignments %}
+                            {% if assignment.is_active %}
+                            <div class="col-md-6 col-lg-4 mb-3">
+                                <div class="card assignment-card h-100">
+                                    <div class="card-body">
+                                        <h5 class="card-title text-success">
+                                            <i class="fas fa-file-alt me-2"></i>{{ assignment.title }}
+                                        </h5>
+                                        <p class="card-text">{{ assignment.description|truncatewords:20 }}</p>
+                                        
+                                        <div class="mb-2">
+                                            <small class="text-muted">
+                                                <i class="fas fa-clock me-1"></i><strong>Starts:</strong> {{ assignment.start_time|date:"M d, Y H:i" }}<br>
+                                                <i class="fas fa-hourglass-end me-1"></i><strong>Ends:</strong> {{ assignment.end_time|date:"M d, Y H:i" }}<br>
+                                                <i class="fas fa-question-circle me-1"></i><strong>Questions:</strong> {{ assignment.questions.count }}
+                                            </small>
+                                        </div>
+                                        
+                                        <div class="mt-3">
+                                            <span class="badge bg-success mb-2">
+                                                <i class="fas fa-circle me-1"></i>Active
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="card-footer bg-transparent">
+                                        <a href="{% url 'student:take_assignment' assignment.id %}" 
+                                           class="btn btn-success btn-sm w-100">
+                                            <i class="fas fa-play me-1"></i>Start Assignment
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No Active Assignments</h5>
+                        <p class="text-muted">There are no active assignments at the moment.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Upcoming Assignments -->
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0">
+                    <i class="fas fa-clock me-2"></i>Upcoming Assignments
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if assignments %}
+                    <div class="row">
+                        {% for assignment in assignments %}
+                            {% if not assignment.is_active and assignment.start_time > now %}
+                            <div class="col-md-6 col-lg-4 mb-3">
+                                <div class="card assignment-card h-100">
+                                    <div class="card-body">
+                                        <h5 class="card-title text-warning">
+                                            <i class="fas fa-calendar me-2"></i>{{ assignment.title }}
+                                        </h5>
+                                        <p class="card-text">{{ assignment.description|truncatewords:15 }}</p>
+                                        
+                                        <div class="mb-2">
+                                            <small class="text-muted">
+                                                <i class="fas fa-clock me-1"></i><strong>Starts:</strong> {{ assignment.start_time|date:"M d, Y H:i" }}<br>
+                                                <i class="fas fa-question-circle me-1"></i><strong>Questions:</strong> {{ assignment.questions.count }}
+                                            </small>
+                                        </div>
+                                        
+                                        <div class="mt-3">
+                                            <span class="badge bg-warning text-dark mb-2">
+                                                <i class="fas fa-clock me-1"></i>Upcoming
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="card-footer bg-transparent">
+                                        <button class="btn btn-outline-warning btn-sm w-100" disabled>
+                                            <i class="fas fa-lock me-1"></i>Starts Soon
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-calendar fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No Upcoming Assignments</h5>
+                        <p class="text-muted">Check back later for new assignments.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Completed Assignments & Scores -->
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-line me-2"></i>My Scores & Completed Assignments
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if student_scores %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Assignment</th>
+                                    <th>Marks Obtained</th>
+                                    <th>Total Marks</th>
+                                    <th>Percentage</th>
+                                    <th>Status</th>
+                                    <th>Submitted On</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for score in student_scores %}
+                                <tr>
+                                    <td>
+                                        <i class="fas fa-file-alt me-2"></i>{{ score.assignment.title }}
+                                    </td>
+                                    <td>
+                                        <span class="fw-bold">{{ score.marks_obtained }}</span>
+                                    </td>
+                                    <td>{{ score.total_marks }}</td>
+                                    <td>
+                                        {% widthratio score.marks_obtained score.total_marks 100 as percentage %}
+                                        <span class="badge 
+                                            {% if percentage >= 80 %}bg-success
+                                            {% elif percentage >= 60 %}bg-info
+                                            {% elif percentage >= 40 %}bg-warning
+                                            {% else %}bg-danger
+                                            {% endif %}">
+                                            {{ percentage }}%
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if score.is_evaluated %}
+                                            <span class="badge bg-success">
+                                                <i class="fas fa-check me-1"></i>Evaluated
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-warning text-dark">
+                                                <i class="fas fa-clock me-1"></i>Pending
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ score.submitted_at|date:"M d, Y" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No Completed Assignments</h5>
+                        <p class="text-muted">Your scores will appear here after completing assignments.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

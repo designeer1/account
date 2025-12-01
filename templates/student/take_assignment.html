@@ -1,0 +1,291 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <!-- Assignment Header -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="fas fa-file-code me-2"></i>{{ assignment.title }}
+                    </h4>
+                    <div class="text-end">
+                        <div class="badge bg-light text-dark fs-6">
+                            <i class="fas fa-clock me-1"></i>
+                            <span id="timer">Time Remaining: Calculating...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <p class="card-text">{{ assignment.description }}</p>
+                <div class="row">
+                    <div class="col-md-6">
+                        <small class="text-muted">
+                            <i class="fas fa-play-circle me-1"></i><strong>Started:</strong> {{ assignment.start_time|date:"M d, Y H:i" }}
+                        </small>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">
+                            <i class="fas fa-flag-checkered me-1"></i><strong>Ends:</strong> {{ assignment.end_time|date:"M d, Y H:i" }}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Questions Accordion -->
+        <div class="accordion" id="questionsAccordion">
+            {% for question in questions %}
+            <div class="accordion-item question-card">
+                <h2 class="accordion-header" id="heading{{ question.id }}">
+                    <button class="accordion-button" type="button" data-bs-toggle="collapse" 
+                            data-bs-target="#collapse{{ question.id }}" aria-expanded="true"
+                            aria-controls="collapse{{ question.id }}">
+                        <div class="d-flex w-100 justify-content-between align-items-center">
+                            <div>
+                                <i class="fas fa-question-circle me-2"></i>
+                                <strong>Question {{ question.order }}</strong> - {{ question.max_marks }} marks
+                                <span class="badge bg-secondary ms-2">{{ question.get_question_type_display }}</span>
+                            </div>
+                            <div>
+                                {% for submission in submissions %}
+                                    {% if submission.question.id == question.id %}
+                                        <span class="badge bg-success submission-status">
+                                            <i class="fas fa-check me-1"></i>Saved
+                                        </span>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </button>
+                </h2>
+                <div id="collapse{{ question.id }}" class="accordion-collapse collapse show" 
+                     aria-labelledby="heading{{ question.id }}" data-bs-parent="#questionsAccordion">
+                    <div class="accordion-body">
+                        <!-- Question Text -->
+                        <div class="mb-4">
+                            <h6>Question:</h6>
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <p class="mb-0">{{ question.question_text|linebreaks }}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Code Editor -->
+                        <div class="mb-3">
+                            <label class="form-label">
+                                <i class="fas fa-code me-1"></i><strong>Write your code:</strong>
+                            </label>
+                            <textarea class="form-control code-editor" 
+                                     id="code{{ question.id }}" 
+                                     rows="15" 
+                                     placeholder="Write your {{ question.get_question_type_display }} code here...">{% for submission in submissions %}{% if submission.question.id == question.id %}{{ submission.code }}{% endif %}{% endfor %}</textarea>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="mb-3">
+                            <button class="btn btn-primary me-2" 
+                                    onclick="compileCode({{ question.id }}, '{{ question.question_type }}')">
+                                <i class="fas fa-play me-1"></i>Run Code
+                            </button>
+                            <button class="btn btn-success me-2" 
+                                    onclick="saveCode({{ question.id }})">
+                                <i class="fas fa-save me-1"></i>Save Code
+                            </button>
+                            <button class="btn btn-outline-info" 
+                                    onclick="clearCode({{ question.id }})">
+                                <i class="fas fa-broom me-1"></i>Clear
+                            </button>
+                        </div>
+
+                        <!-- Output Section -->
+                        <div class="mb-3">
+                            <label class="form-label">
+                                <i class="fas fa-terminal me-1"></i><strong>Output:</strong>
+                            </label>
+                            <div class="compiler-output" id="output{{ question.id }}">
+                                <div class="text-muted">Output will appear here after running your code...</div>
+                            </div>
+                        </div>
+
+                        <!-- Submission Status -->
+                        <div class="alert alert-info mt-3" id="status{{ question.id }}">
+                            <i class="fas fa-info-circle me-1"></i>
+                            <span id="statusText{{ question.id }}">
+                                {% for submission in submissions %}
+                                    {% if submission.question.id == question.id %}
+                                        Last saved: {{ submission.submitted_at|timesince }} ago
+                                    {% endif %}
+                                {% endfor %}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                No questions available for this assignment.
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Final Submit Button -->
+        <div class="card mt-4">
+            <div class="card-body text-center">
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    Make sure to save all your answers before the time runs out. 
+                    Your work is automatically saved when you click "Save Code".
+                </div>
+                <button class="btn btn-lg btn-success" onclick="submitAllAnswers()">
+                    <i class="fas fa-paper-plane me-2"></i>Submit All Answers
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Timer functionality
+    function updateTimer() {
+        const endTime = new Date("{{ assignment.end_time.isoformat }}").getTime();
+        const now = new Date().getTime();
+        const distance = endTime - now;
+
+        if (distance < 0) {
+            document.getElementById("timer").innerHTML = "TIME EXPIRED";
+            document.getElementById("timer").className = "badge bg-danger fs-6";
+            return;
+        }
+
+        const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+        document.getElementById("timer").innerHTML = 
+            `Time Remaining: ${hours}h ${minutes}m ${seconds}s`;
+    }
+
+    setInterval(updateTimer, 1000);
+    updateTimer();
+
+    // Compile code function
+    function compileCode(questionId, language) {
+        const code = document.getElementById('code' + questionId).value;
+        const outputElement = document.getElementById('output' + questionId);
+        
+        outputElement.innerHTML = '<div class="text-info"><i class="fas fa-spinner fa-spin me-2"></i>Compiling and running your code...</div>';
+        
+        fetch('/compiler/compile/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                code: code,
+                language: language,
+                input: ''
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                outputElement.innerHTML = '<pre class="text-success"><i class="fas fa-check-circle me-2"></i>Execution Successful:\n\n' + data.output + '</pre>';
+            } else {
+                outputElement.innerHTML = '<pre class="text-danger"><i class="fas fa-times-circle me-2"></i>Error:\n\n' + data.error + '</pre>';
+            }
+        })
+        .catch(error => {
+            outputElement.innerHTML = '<pre class="text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Network Error: ' + error + '</pre>';
+        });
+    }
+
+    // Save code function
+    function saveCode(questionId) {
+        const code = document.getElementById('code' + questionId).value;
+        const statusElement = document.getElementById('statusText' + questionId);
+        
+        statusElement.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving...';
+        
+        fetch('/student/submit/' + questionId + '/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                code: code
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                statusElement.innerHTML = '<i class="fas fa-check-circle me-2 text-success"></i>Code saved successfully at ' + new Date().toLocaleTimeString();
+                
+                // Update the save badge
+                const badge = document.querySelector(`#heading${questionId} .submission-status`);
+                if (!badge) {
+                    const header = document.querySelector(`#heading${questionId} .accordion-button .d-flex`);
+                    if (header) {
+                        const newBadge = document.createElement('span');
+                        newBadge.className = 'badge bg-success submission-status ms-2';
+                        newBadge.innerHTML = '<i class="fas fa-check me-1"></i>Saved';
+                        header.appendChild(newBadge);
+                    }
+                }
+            } else {
+                statusElement.innerHTML = '<i class="fas fa-times-circle me-2 text-danger"></i>Error saving code: ' + data.error;
+            }
+        })
+        .catch(error => {
+            statusElement.innerHTML = '<i class="fas fa-times-circle me-2 text-danger"></i>Network error: ' + error;
+        });
+    }
+
+    // Clear code function
+    function clearCode(questionId) {
+        if (confirm('Are you sure you want to clear your code?')) {
+            document.getElementById('code' + questionId).value = '';
+            document.getElementById('output' + questionId).innerHTML = '<div class="text-muted">Output will appear here after running your code...</div>';
+        }
+    }
+
+    // Submit all answers
+    function submitAllAnswers() {
+        if (confirm('Are you sure you want to submit all your answers? This action cannot be undone.')) {
+            // Save all unsaved code first
+            const questionIds = [{% for question in questions %}{{ question.id }},{% endfor %}];
+            let savedCount = 0;
+            
+            questionIds.forEach(questionId => {
+                const code = document.getElementById('code' + questionId).value;
+                if (code.trim() !== '') {
+                    saveCode(questionId);
+                    savedCount++;
+                }
+            });
+            
+            alert(`All ${savedCount} answers have been submitted successfully!`);
+            window.location.href = "{% url 'student:dashboard' %}";
+        }
+    }
+
+    // Auto-save every 2 minutes
+    setInterval(() => {
+        const questionIds = [{% for question in questions %}{{ question.id }},{% endfor %}];
+        questionIds.forEach(questionId => {
+            const code = document.getElementById('code' + questionId).value;
+            if (code.trim() !== '') {
+                saveCode(questionId);
+            }
+        });
+    }, 120000); // 2 minutes
+</script>
+{% endblock %}
